@@ -39,7 +39,7 @@ body{font-family:"Cormorant Garamond",Georgia,serif}
 #snd,#replay{position:fixed;z-index:9;background:rgba(10,12,15,.35);border:1px solid rgba(216,196,154,.35);color:#d8c49a;cursor:pointer}
 #snd{right:16px;bottom:16px;width:38px;height:38px;border-radius:50%;font-size:17px;opacity:.55}
 #snd.off{text-decoration:line-through;opacity:.35}
-#replay{left:50%;bottom:7vh;transform:translateX(-50%);padding:10px 20px;font:600 12px Cinzel,serif;letter-spacing:.25em;opacity:0}
+#replay{visibility:hidden;left:50%;bottom:7vh;transform:translateX(-50%);padding:10px 20px;font:600 12px Cinzel,serif;letter-spacing:.25em;opacity:0}
 @media (max-width:700px){#caption{bottom:15vh}#caption .ln{width:30px}}
 #sasageyo .oferta{margin-top:2.4vh;display:flex;flex-direction:column;align-items:center;gap:.25em;font:italic 500 clamp(18px,2.4vw,30px)/1.2 "Cormorant Garamond",serif;color:#f4ead2;opacity:0;text-shadow:0 2px 14px #000}
 #sasageyo .foto{margin-top:2.6vh;padding:6px;background:linear-gradient(180deg,#f4e3b5,#a8772d);box-shadow:0 10px 40px rgba(0,0,0,.7),0 0 30px rgba(255,140,60,.25);opacity:0;transform:rotate(-1.5deg)}
@@ -47,3 +47,11 @@ body{font-family:"Cormorant Garamond",Georgia,serif}
 #replay{bottom:2.5vh}
 @media (max-width:700px){#sasageyo .foto img{height:min(26vh,260px)}}
 #replay{white-space:nowrap}
+#ctl{position:fixed;left:16px;right:64px;bottom:16px;z-index:9;display:flex;align-items:center;gap:12px;padding:6px 14px;background:rgba(8,10,14,.45);border:1px solid rgba(216,196,154,.25);border-radius:20px;opacity:0;transition:opacity .5s;pointer-events:none}
+#ctl.on{opacity:1;pointer-events:auto}
+#ctl[hidden]{display:none}
+#pp{background:none;border:0;color:#d8c49a;font-size:14px;width:22px;cursor:pointer}
+#seek{flex:1;accent-color:#c7953f;height:22px;cursor:pointer;touch-action:none}
+#tm{font:600 11px Cinzel,serif;color:#cdb98e;letter-spacing:.1em;white-space:nowrap}
+#replay{bottom:64px}
+#replay{bottom:auto;top:3vh}

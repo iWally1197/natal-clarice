@@ -45,7 +45,6 @@ export class Sound {
   }
   start() {
     if (this.started || !this.ctx) return; this.started = true;
-    this.musicTo(0.55, 4);
     this.wind();
     if (this.trackEl) { this.trackEl.play(); return; }
     this.next = this.ctx.currentTime + 0.1; this.bar = 0;
@@ -77,12 +76,6 @@ export class Sound {
       o.connect(g).connect(dest); o.start(t); o.stop(t + 2.8);
     });
   }
-  noiseSrc(t, dur, type, freq, q, peak, att, dest = this.sfx) {
-    const s = this.ctx.createBufferSource(); s.buffer = this.noise; s.loop = true;
-    const f = this.ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
-    const g = this.ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f).connect(g).connect(dest); s.start(t); s.stop(t + dur + 0.1); return { f, g };
-  }
   wind() {
     const ctx = this.ctx, s = ctx.createBufferSource(); s.buffer = this.noise; s.loop = true;
     const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 380; f.Q.value = 0.6;
@@ -90,40 +83,34 @@ export class Sound {
     const g = ctx.createGain(); g.gain.value = 0.07; this.windGain = g;
     s.connect(f).connect(g).connect(this.master); s.start();
   }
-  musicTo(v, secs) { if (!this.ctx) return; const t = this.ctx.currentTime; this.music.gain.cancelScheduledValues(t); this.music.gain.setValueAtTime(this.music.gain.value, t); this.music.gain.linearRampToValueAtTime(v, t + secs); }
-  toneTo(f, secs) { if (!this.ctx) return; const t = this.ctx.currentTime; this.tone.frequency.cancelScheduledValues(t); this.tone.frequency.setValueAtTime(this.tone.frequency.value, t); this.tone.frequency.exponentialRampToValueAtTime(f, t + secs); }
-  chime() { if (!this.ctx) return; const t = this.ctx.currentTime; this.bell(NOTE(76), t, 0.09, this.sfx); this.bell(NOTE(83), t + 0.18, 0.06, this.sfx); }
-  boom(big = 1) {
-    if (!this.ctx) return; const ctx = this.ctx, t = ctx.currentTime;
-    const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(28, t + 1.2);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9 * big, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.5 * big);
-    o.connect(g).connect(this.sfx); o.start(t); o.stop(t + 3);
-    this.noiseSrc(t, 1.8 * big, 'lowpass', 600, 0.7, 0.5 * big, 0.01);
+  // aplica o estado do áudio para o instante t da animação (funciona ao avançar/voltar)
+  sync(t, playing, K) {
+    if (!this.ctx || !this.started) return;
+    const now = this.ctx.currentTime;
+    let lv = .55, f = 900;
+    if (t >= K.F) lv = .3;
+    if (t >= K.P) lv = .12;
+    if (t >= K.C) { const p = Math.min(1, (t - K.C) / (K.HIT - K.C)); lv = .12 + .88 * p * p; f = 900 * Math.pow(5200 / 900, p); }
+    if (t >= K.HIT) { lv = .28; f = 1500; }
+    if (t < 3) lv *= t / 3;
+    this.music.gain.setTargetAtTime(playing ? lv : 0, now, .15);
+    this.tone.frequency.setTargetAtTime(f, now, .15);
+    if (this.windGain) this.windGain.gain.setTargetAtTime(playing ? (t >= K.HIT ? .03 : .07) : 0, now, .3);
+    const off = t - K.HIT, dur = this.sasBuf ? this.sasBuf.duration : 24;
+    const want = playing && this.enabled && off >= 0 && off < dur - .05;
+    if (!want) { this.stopSas(); return; }
+    const pos = this.sasSrc ? now - this.sasT0 : -99;
+    if (Math.abs(pos - off) > .25) this.playSas(off);
   }
-  crescendo(secs) { // a música cresce: choir + tímpanos + riser
-    if (!this.ctx) return; const ctx = this.ctx, t = ctx.currentTime;
-    this.musicTo(1.0, secs); this.toneTo(5200, secs);
-    [50, 57, 62, 65, 69].forEach(n => { // coro (formante)
-      const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-      o.type = 'sawtooth'; o.frequency.value = NOTE(n); f.type = 'bandpass'; f.frequency.value = 800; f.Q.value = 2;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.06, t + secs);
-      g.gain.setValueAtTime(0.06, t + secs); g.gain.linearRampToValueAtTime(0, t + secs + 0.05);
-      o.connect(f).connect(g).connect(this.sfx); o.start(t); o.stop(t + secs + 0.1);
-    });
-    let k = 0; // rufar de tímpanos acelerando
-    for (let x = 0; x < secs - 0.1; k++) { const p = x / secs; this.noiseSrc(t + x, 0.35, 'lowpass', 140, 1, 0.15 + 0.55 * p, 0.005); this.osc('sine', 55, t + x, 0.3, 0.15 + 0.35 * p, 0.005, 0.25, this.sfx); x += Math.max(0.07, 0.6 * (1 - p) * (1 - p)); }
-    const r = this.noiseSrc(t, secs + 0.05, 'highpass', 300, 1, 0.22, secs * 0.95);
-    r.f.frequency.exponentialRampToValueAtTime(6000, t + secs);
+  playSas(off) {
+    this.stopSas();
+    if (this.sasBuf) { const s = this.ctx.createBufferSource(); s.buffer = this.sasBuf; s.connect(this.sas); s.start(this.ctx.currentTime, off); this.sasSrc = s; this.sasT0 = this.ctx.currentTime - off; }
+    else if (this.sasEl) { this.sasEl.currentTime = off; this.sasEl.play(); this.sasSrc = this.sasEl; this.sasT0 = this.ctx.currentTime - off; }
   }
-  sasageyo() { // dispara o grito exatamente agora; retorna true se tocou
-    if (!this.ctx || !this.enabled) return false;
-    const t = this.ctx.currentTime;
-    this.musicTo(0.28, 0.4); this.toneTo(1500, 2);
-    if (this.windGain) this.windGain.gain.setTargetAtTime(0.03, t, 1);
-    this.boom(1.4);
-    if (this.sasBuf) { const s = this.ctx.createBufferSource(); s.buffer = this.sasBuf; s.connect(this.sas); s.start(t); this.sasEnd = t + this.sasBuf.duration; }
-    else if (this.sasEl) { this.sasEl.currentTime = 0; this.sasEl.play(); }
-    return true;
+  stopSas() {
+    if (!this.sasSrc) return;
+    try { this.sasSrc.stop ? this.sasSrc.stop() : this.sasSrc.pause(); } catch (e) {}
+    this.sasSrc = null;
   }
   level() { // amplitude atual do áudio Sasageyo (0..1)
     if (!this.analyser || !this.enabled) return 0;

@@ -352,7 +352,7 @@ addEventListener('resize', resize); resize();
 // ---------- loop ----------
 const sound = new Sound();
 const sasEl = $('#sasageyo h2');
-let last = performance.now(), slow = 0, frames = 0, sasOn = false;
+let last = performance.now(), slow = 0, frames = 0, sasOn = false, K = {}, tl;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now; U.uTime.value += dt; const t = U.uTime.value;
   const portrait = camera.aspect < 1, fov = cam.fov + (portrait ? (1 - camera.aspect) * 34 : 0);
@@ -364,6 +364,7 @@ function frame(now) {
   billboards.forEach(b => { b.lookAt(camera.position.x, b.position.y, camera.position.z); b.material.map.offset.x += b.userData.speed * dt * 10; });
   shafts.forEach(s => { s.lookAt(camera.position.x, s.position.y, camera.position.z); s.rotation.z = s.userData.tilt; });
   lamps.forEach((L, i) => L.intensity = 55 + 10 * Math.sin(t * 9 + i * 2) * Math.sin(t * 3.7 + i));
+  if (tl) { const tt = tl.time(), on = tt >= K.HIT; if (on && !sasOn) cam.shake = 1.4; sasOn = on; sound.sync(tt, !tl.paused(), K); updateUI(tt); }
   if (sasOn) { const lv = sound.level(); sasEl.style.transform = `scale(${1 + lv * .09})`; cam.shake = Math.max(cam.shake * .94, lv * 1.4); }
   renderer.render(scene, camera);
   // qualidade adaptativa
@@ -376,7 +377,7 @@ renderer.setAnimationLoop(frame);
 const cap = $('#caption'), capP = cap.querySelector('p'), capB = cap.querySelector('b');
 gsap.set('#black', { opacity: 0 });
 function caption(tl, at, [num, text], hold) {
-  tl.call(() => { capB.textContent = num; capP.textContent = text; sound.chime(); }, null, at)
+  tl.set(capB, { textContent: num }, at).set(capP, { textContent: text }, at)
     .fromTo(cap, { opacity: 0, y: 18, filter: 'blur(8px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 2.2, ease: 'power2.out' }, at)
     .fromTo(capP, { letterSpacing: '.12em' }, { letterSpacing: '.01em', duration: 3, ease: 'power2.out' }, at)
     .to(cap, { opacity: 0, y: -10, filter: 'blur(6px)', duration: 1.8, ease: 'power2.in' }, at + hold);
@@ -385,13 +386,11 @@ function build() {
   const tl = gsap.timeline({ paused: true });
   const S = 0;
   tl.to('#bars i', { height: '6vh', duration: 3, ease: 'power2.inOut' }, S)
-    .call(() => sound.start(), null, S)
     // 1) aproximação lenta da muralha, revelando o gigante
     .fromTo(cam, { x: -10, y: 26, z: 95, tx: 0, ty: 22, tz: -120 }, { x: 6, y: 17, z: 45, tx: 0, ty: 30, tz: -130, duration: 16, ease: 'sine.inOut' }, S)
     .to(cam, { x: -2, y: 6, z: -5, tx: 0, ty: 46, tz: -150, duration: 16, ease: 'sine.inOut' }, S + 16)
     .to(cam, { x: 0, y: 12, z: -15, tx: 0, ty: 74, tz: -165, duration: 14, ease: 'sine.inOut' }, S + 32)
     .to(titan.position, { y: -22, duration: 10, ease: 'sine.inOut' }, S + 28)
-    .call(() => sound.boom(.8), null, S + 31)
     .to(U.uEye, { value: 1, duration: 3, ease: 'power2.out' }, S + 31)
     .to(U.uSteam, { value: 1.2, duration: 6 }, S + 31)
     .to(cam, { shake: .35, duration: .2, yoyo: true, repeat: 1 }, S + 31);
@@ -401,17 +400,14 @@ function build() {
   caption(tl, S + 36, MSGS[3], 7.5);
   // 2) mensagem final: câmera se afasta, música suaviza
   const F = S + 46;
-  tl.call(() => sound.musicTo(.3, 6), null, F)
-    .to(cam, { x: 0, y: 30, z: 120, tx: 0, ty: 40, tz: -120, duration: 18, ease: 'sine.inOut' }, F)
+  tl.to(cam, { x: 0, y: 30, z: 120, tx: 0, ty: 40, tz: -120, duration: 18, ease: 'sine.inOut' }, F)
     .to(U.uEye, { value: .5, duration: 6 }, F)
     .fromTo('#final', { opacity: 0, scale: .97, filter: 'blur(10px)' }, { opacity: 1, scale: 1, filter: 'blur(0px)', duration: 3.2, ease: 'power2.out' }, F + 3)
     .fromTo('#final em', { filter: 'drop-shadow(0 0 0px rgba(255,200,110,0))' }, { filter: 'drop-shadow(0 0 18px rgba(255,200,110,.8))', duration: 2.5, yoyo: true, repeat: 2, ease: 'sine.inOut' }, F + 5)
     .to('#final', { opacity: 0, filter: 'blur(8px)', duration: 2.5, ease: 'power2.in' }, F + 16.5);
   // 3) pausa cinematográfica e crescendo
   const P = F + 19.5, C = P + 2.5, HIT = C + 8;
-  tl.call(() => sound.musicTo(.12, 2), null, P)
-    .to('#bars i', { height: '11vh', duration: 2.5, ease: 'power2.inOut' }, P)
-    .call(() => sound.crescendo(HIT - C), null, C)
+  tl.to('#bars i', { height: '11vh', duration: 2.5, ease: 'power2.inOut' }, P)
     .to(cam, { x: 0, y: 24, z: 25, tx: 0, ty: 96, tz: -165, fov: 40, duration: HIT - C, ease: 'power2.in' }, C)
     .to(titan.position, { y: 6, duration: HIT - C, ease: 'power2.inOut' }, C)
     .to(U.uEye, { value: 2.2, duration: HIT - C, ease: 'power3.in' }, C)
@@ -420,7 +416,6 @@ function build() {
     .to(cam, { shake: .5, duration: HIT - C, ease: 'power3.in' }, C)
     .to('#bars i', { height: '0vh', duration: .4, ease: 'power3.in' }, HIT - .4)
     // 4) SASAGEYO — texto e áudio disparados no mesmo instante
-    .call(sasageyo, null, HIT)
     .set('#sasageyo', { visibility: 'visible' }, HIT)
     .fromTo('#flash', { opacity: 1 }, { opacity: 0, duration: 1.6, ease: 'power2.out', immediateRender: false }, HIT)
     .fromTo('#burst', { opacity: 1 }, { opacity: .55, duration: 3, immediateRender: false }, HIT)
@@ -429,18 +424,15 @@ function build() {
     .to('#sasageyo .xmas', { opacity: 1, duration: 3 }, HIT + 16)
     .to('#sasageyo .oferta', { opacity: 1, duration: 3 }, HIT + 18.5)
     .fromTo('#sasageyo .foto', { opacity: 0, y: 24, scale: .96 }, { opacity: 1, y: 0, scale: 1, duration: 3, ease: 'power2.out', immediateRender: false }, HIT + 21)
-    .call(() => { $('#replay').hidden = false; gsap.to('#replay', { opacity: .8, duration: 2 }); }, null, HIT + 24.5);
+    .fromTo('#replay', { autoAlpha: 0 }, { autoAlpha: .8, duration: 2, immediateRender: false }, HIT + 24.5);
+  K = { F, P, C, HIT };
   return tl;
-}
-function sasageyo() {
-  sasOn = true; sound.sasageyo(); cam.shake = 1.4;
 }
 
 // ---------- início com ativação manual do som ----------
-let tl;
 async function begin(withSound) {
-  if (withSound) { await sound.init(); sound.setEnabled(true); }
-  $('#snd').hidden = false; $('#snd').classList.toggle('off', !withSound);
+  if (withSound) { await sound.init(); sound.setEnabled(true); sound.start(); }
+  $('#snd').hidden = false; ctl.hidden = false; $('#snd').classList.toggle('off', !withSound);
   gsap.to('#intro', { opacity: 0, duration: 1.2, onComplete: () => $('#intro').remove() });
   gsap.fromTo('#black', { opacity: 1 }, { opacity: 0, duration: 3.5, ease: 'power1.inOut' });
   tl = build(); tl.play();
@@ -452,6 +444,23 @@ $('#snd').onclick = async () => {
   const on = !sound.enabled; if (on) { await sound.init(); if (!sound.started) sound.start(); }
   sound.setEnabled(on); $('#snd').classList.toggle('off', !on);
 };
-$('#replay').onclick = () => location.reload();
+$('#replay').onclick = () => { tl.restart(); };
+// ---------- controles: voltar/avançar livremente ----------
+const ctl = $('#ctl'), seekEl = $('#seek'), tm = $('#tm'), pp = $('#pp');
+let dragging = false, wasPaused = false, hideT;
+const fmt = x => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
+function updateUI(t) { if (!dragging) seekEl.value = Math.round(t / tl.duration() * 1000); tm.textContent = `${fmt(t)} / ${fmt(tl.duration())}`; pp.textContent = tl.paused() ? '▶' : '❚❚'; }
+function showCtl() { if (!tl) return; ctl.classList.add('on'); clearTimeout(hideT); hideT = setTimeout(() => { if (!dragging) ctl.classList.remove('on'); }, 2800); }
+function seekTo(t) { tl.seek(Math.max(0, Math.min(tl.duration(), t))); showCtl(); }
+addEventListener('pointermove', showCtl); addEventListener('pointerdown', showCtl);
+seekEl.addEventListener('pointerdown', () => { dragging = true; wasPaused = tl.paused(); tl.pause(); });
+seekEl.addEventListener('input', () => { tl.seek(seekEl.value / 1000 * tl.duration()); showCtl(); });
+seekEl.addEventListener('change', () => { dragging = false; if (!wasPaused) tl.play(); showCtl(); });
+pp.onclick = () => { tl.paused(!tl.paused()); if (tl.progress() >= 1 && !tl.paused()) tl.restart(); showCtl(); };
+addEventListener('keydown', e => {
+  if (!tl) return;
+  if (e.key === 'ArrowRight') seekTo(tl.time() + 5); else if (e.key === 'ArrowLeft') seekTo(tl.time() - 5);
+  else if (e.key === ' ') { e.preventDefault(); pp.onclick(); } else return;
+});
 // cena viva atrás da tela de abertura
 if (params.has('seek')) { begin(false); tl.seek(+params.get('seek'), false); }
