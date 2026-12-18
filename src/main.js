@@ -215,8 +215,7 @@ const titan = new THREE.Group(); titan.position.set(0, -30, -165); scene.add(tit
   const flesh = new THREE.MeshStandardMaterial({ map: muscleTex, bumpMap: muscleTex, bumpScale: 3, roughness: .5, color: '#f0b8ae', emissive: '#4a0805', emissiveIntensity: .35 });
   const tendon = new THREE.MeshStandardMaterial({ color: '#e9c6a4', roughness: .6, emissive: '#3a2010', emissiveIntensity: .2 });
   const skin = new THREE.MeshStandardMaterial({ color: '#d9ab8e', roughness: .7 });
-  const beard = new THREE.MeshStandardMaterial({ color: '#8a6a58', roughness: 1 });
-  const dark = new THREE.MeshStandardMaterial({ color: '#1a0706', roughness: 1 });
+    const dark = new THREE.MeshStandardMaterial({ color: '#1a0706', roughness: 1 });
   const band = new THREE.MeshStandardMaterial({ color: '#f1e8dc', roughness: .8 });
   const S = (r, w = 24, h = 16) => new THREE.SphereGeometry(r, w, h);
   const add = (geo, mat, p, s, r) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); if (s) m.scale.set(...s); if (r) m.rotation.set(...r); titan.add(m); return m; };
@@ -246,16 +245,51 @@ const titan = new THREE.Group(); titan.position.set(0, -30, -165); scene.add(tit
     limb(flesh, [s * 11, 20, 2], [s * 11, 2, 0], 5.5);                                     // canela
     add(new THREE.CylinderGeometry(5.8, 5.8, 3, 16), band, [s * 11, 3, 0]);                // faixa do tornozelo
   }
-  // pescoço e cabeça pequena
-  limb(flesh, [0, 108, 0], [0, 118, 1], 4.8);
-  add(S(1, 32, 20), skin, [0, 124, 1], [5.8, 7.2, 6.2]);
-  add(S(1, 24, 16), beard, [0, 119.6, 3.2], [5, 3.6, 4]);
-  add(S(1, 16, 8), dark, [0, 120.5, 6.7], [2.2, .6, .6]);   // boca
-  for (const s of [-1, 1]) add(S(1, 12, 8), dark, [s * 2.1, 125.2, 5.3], [1.1, .7, .6]); // olhos
+  // pescoço e cabeça: careca com rachaduras, músculo exposto nas bochechas/mandíbula, dentes à mostra
+  limb(flesh, [0, 106, 0], [0, 119, 1], 6.6);
+  const faceTex = tex(512, 640, (g, w, h) => {
+    const X = f => f * w, Y = f => f * h;
+    g.fillStyle = '#9c1d15'; g.fillRect(0, 0, w, h); // músculo
+    for (let i = 0; i < 700; i++) { const x = Math.random() * w; g.lineWidth = 1 + Math.random() * 2.5; g.strokeStyle = Math.random() < .5 ? `rgba(235,95,70,${.2 + Math.random() * .3})` : `rgba(40,4,3,${.3 + Math.random() * .4})`; g.beginPath(); g.moveTo(x, Y(.4)); g.quadraticCurveTo(x + rand(-30, 30), Y(.7), x + rand(-20, 20), h); g.stroke(); }
+    const skinShape = (pts, close = true) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))); if (close) g.closePath(); g.fillStyle = '#d6b086'; g.fill(); g.strokeStyle = '#2a1208'; g.lineWidth = 3; g.stroke(); };
+    // crânio + têmporas
+    skinShape([[0, 0], [1, 0], [1, .62], [.9, .6], [.86, .47], [.56, .45], [.5, .5], [.44, .45], [.14, .47], [.1, .6], [0, .62]]);
+    // nariz
+    skinShape([[.45, .45], [.55, .45], [.56, .66], [.6, .71], [.54, .74], [.5, .72], [.46, .74], [.4, .71], [.44, .66]]);
+    // maçãs do rosto (faixa diagonal até o canto da boca)
+    for (const s of [0, 1]) { const m = x => s ? 1 - x : x; skinShape([[m(.04), .55], [m(.12), .58], [m(.24), .74], [m(.3), .8], [m(.27), .84], [m(.17), .74], [m(.04), .64]]); }
+    // contorno dos lábios
+    g.beginPath(); g.ellipse(X(.5), Y(.81), X(.22), Y(.065), 0, 0, 6.283); g.fillStyle = '#d6b086'; g.fill(); g.strokeStyle = '#2a1208'; g.lineWidth = 3; g.stroke();
+    g.fillStyle = '#9c1d15'; g.beginPath(); g.ellipse(X(.5), Y(.81), X(.19), Y(.045), 0, 0, 6.283); g.fill();
+    g.fillStyle = '#f4efe2'; g.fillRect(X(.33), Y(.79), X(.34), Y(.045)); // dentes
+    g.strokeStyle = '#6b5a48'; g.lineWidth = 1.5; for (let x = .33; x < .67; x += .024) { g.beginPath(); g.moveTo(X(x), Y(.79)); g.lineTo(X(x), Y(.835)); g.stroke(); }
+    g.beginPath(); g.moveTo(X(.33), Y(.812)); g.lineTo(X(.67), Y(.812)); g.lineWidth = 2.5; g.strokeStyle = '#3a1a10'; g.stroke();
+    // sombra da testa sobre os olhos e sobrancelhas franzidas
+    const sh = g.createLinearGradient(0, Y(.4), 0, Y(.5)); sh.addColorStop(0, 'rgba(60,25,10,0)'); sh.addColorStop(1, 'rgba(60,25,10,.55)'); g.fillStyle = sh; g.fillRect(X(.12), Y(.38), X(.76), Y(.09));
+    g.strokeStyle = '#2a1208'; g.lineCap = 'round';
+    for (const s of [0, 1]) { const m = x => s ? 1 - x : x; g.lineWidth = 9; g.beginPath(); g.moveTo(X(m(.15)), Y(.41)); g.quadraticCurveTo(X(m(.32)), Y(.42), X(m(.47)), Y(.47)); g.stroke(); }
+    g.lineWidth = 3; [[.48, .36, .47, .45], [.52, .36, .53, .45], [.5, .3, .5, .38]].forEach(([a, b, c, d]) => { g.beginPath(); g.moveTo(X(a), Y(b)); g.lineTo(X(c), Y(d)); g.stroke(); });
+    // olhos pequenos e claros
+    for (const s of [0, 1]) { const cx = X(s ? .66 : .34); g.fillStyle = '#c9d4dc'; g.beginPath(); g.ellipse(cx, Y(.495), X(.05), Y(.016), 0, 0, 6.283); g.fill(); g.fillStyle = '#25323a'; g.beginPath(); g.arc(cx + (s ? -4 : 4), Y(.495), 4, 0, 6.283); g.fill(); }
+    // rachaduras no crânio
+    g.strokeStyle = 'rgba(50,20,8,.8)'; g.lineWidth = 2;
+    for (let i = 0; i < 14; i++) { let x = X(rand(.2, .8)), y = Y(rand(.02, .25)); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += rand(-12, 12); y += rand(8, 22); g.lineTo(x, y); } g.stroke(); }
+    // sombreado do crânio
+    const sk = g.createRadialGradient(X(.42), Y(.15), 10, X(.5), Y(.3), X(.7)); sk.addColorStop(0, 'rgba(255,240,215,.25)'); sk.addColorStop(1, 'rgba(70,30,10,.35)'); g.globalCompositeOperation = 'multiply'; g.fillStyle = sk; g.fillRect(0, 0, w, Y(.45)); g.globalCompositeOperation = 'source-over';
+  });
+  const faceMat = new THREE.MeshStandardMaterial({ map: faceTex, bumpMap: faceTex, bumpScale: 1.5, roughness: .6, emissive: '#2a0402', emissiveIntensity: .3 });
+  const planar = geo => { const p = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 2 + .5, p.getY(i) / 2 + .5); return geo; };
+  const head = new THREE.Group(); head.position.set(0, 127, 2); head.scale.set(8.5, 10.5, 8.5); titan.add(head);
+  const hp = (geo, mat, p, s) => { geo.scale(...s).translate(...p); const m = new THREE.Mesh(planar(geo), mat); head.add(m); return m; };
+  hp(S(1, 48, 32), faceMat, [0, 0, 0], [1, 1, 1]);
+  hp(S(1, 32, 12), faceMat, [0, .12, .86], [.66, .12, .2]);   // arco das sobrancelhas
+  hp(S(1, 16, 12), faceMat, [0, -.2, .93], [.1, .26, .14]);   // nariz
+  hp(S(1, 24, 16), faceMat, [0, -.62, .55], [.62, .3, .45]);  // queixo/mandíbula
+  for (const s of [-1, 1]) add(S(1, 16, 12), skin, [s * 8.4, 126.4, 1], [1.2, 2.8, .9]); // orelhas
   titan.traverse(m => { if (m.isMesh) m.material.fog = true; });
   const HY = 120;
   // olhos brilhantes + vapor
-  titan.add(glowPoints([[-2.1, 125.2, 6.4, 1, .75, .4, 2.2, 0], [2.1, 125.2, 6.4, 1, .75, .4, 2.2, 1]], { uGain: U.uEye }));
+  titan.add(glowPoints([[-2.7, 126.9, 10.6, .85, .9, 1, 1.6, 0], [2.7, 126.9, 10.6, .85, .9, 1, 1.6, 1]], { uGain: U.uEye }));
   const n = Math.round(160 * Q), pos = new Float32Array(n * 3), rnd = new Float32Array(n);
   for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = rand(10, 34); pos.set([Math.cos(a) * r, HY - 30 + Math.random() * 14, Math.sin(a) * r * .6], i * 3); rnd[i] = Math.random(); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aR', new THREE.BufferAttribute(rnd, 1));
@@ -378,7 +412,7 @@ function build() {
   tl.call(() => sound.musicTo(.12, 2), null, P)
     .to('#bars i', { height: '11vh', duration: 2.5, ease: 'power2.inOut' }, P)
     .call(() => sound.crescendo(HIT - C), null, C)
-    .to(cam, { x: 0, y: 24, z: 25, tx: 0, ty: 88, tz: -165, fov: 44, duration: HIT - C, ease: 'power2.in' }, C)
+    .to(cam, { x: 0, y: 24, z: 25, tx: 0, ty: 96, tz: -165, fov: 40, duration: HIT - C, ease: 'power2.in' }, C)
     .to(titan.position, { y: 6, duration: HIT - C, ease: 'power2.inOut' }, C)
     .to(U.uEye, { value: 2.2, duration: HIT - C, ease: 'power3.in' }, C)
     .to(U.uSteam, { value: 2.5, duration: HIT - C }, C)
