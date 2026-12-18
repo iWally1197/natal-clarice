@@ -394,7 +394,8 @@ function build() {
     .to(cam, { x: 0, y: 30, z: 75, ty: 70, tz: -165, fov: 50, duration: 22, ease: 'sine.out' }, HIT)
     .to('#sasageyo .xmas', { opacity: 1, duration: 3 }, HIT + 16)
     .to('#sasageyo .oferta', { opacity: 1, duration: 3 }, HIT + 18.5)
-    .call(() => { $('#replay').hidden = false; gsap.to('#replay', { opacity: .8, duration: 2 }); }, null, HIT + 23);
+    .fromTo('#sasageyo .foto', { opacity: 0, y: 24, scale: .96 }, { opacity: 1, y: 0, scale: 1, duration: 3, ease: 'power2.out', immediateRender: false }, HIT + 21)
+    .call(() => { $('#replay').hidden = false; gsap.to('#replay', { opacity: .8, duration: 2 }); }, null, HIT + 24.5);
   return tl;
 }
 function sasageyo() {
