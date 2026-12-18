@@ -210,32 +210,54 @@ function glowPoints(list, uniformsExtra = {}) {
 scene.add(glowPoints(glowPts));
 
 // ---------- Titã Colossal ----------
-const titan = new THREE.Group(); titan.position.set(0, 4, -165); titan.scale.setScalar(1.3); scene.add(titan);
-{
-  const flesh = new THREE.MeshStandardMaterial({ map: muscleTex, bumpMap: muscleTex, bumpScale: 3, roughness: .55, color: '#d6b0a8', emissive: '#3a0603', emissiveIntensity: .35 });
-  const dark = new THREE.MeshStandardMaterial({ color: '#120504', roughness: 1 });
-  const bone = new THREE.MeshStandardMaterial({ color: '#efe2c0', roughness: .5 });
-  const HY = WH + 12, add = (geo, mat, p, s, r) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); if (s) m.scale.set(...s); if (r) m.rotation.set(...r); titan.add(m); return m; };
-  add(new THREE.SphereGeometry(15, 48, 32), flesh, [0, HY, 0], [1.12, 1.08, .95]);
-  add(new THREE.SphereGeometry(10, 32, 16), flesh, [0, HY - 12, 2], [1.5, .85, 1]); // mandíbula
-  add(new THREE.CylinderGeometry(12, 16, 30, 24), flesh, [0, HY - 28, -2]);
-  add(new THREE.SphereGeometry(20, 32, 16), flesh, [0, HY - 48, -4], [2.6, 1, 1.1]); // ombros
+const titan = new THREE.Group(); titan.position.set(0, -30, -165); scene.add(titan);
+{ // corpo sem pele: músculos vermelhos, tendões claros, cabeça pequena careca com barba
+  const flesh = new THREE.MeshStandardMaterial({ map: muscleTex, bumpMap: muscleTex, bumpScale: 3, roughness: .5, color: '#f0b8ae', emissive: '#4a0805', emissiveIntensity: .35 });
+  const tendon = new THREE.MeshStandardMaterial({ color: '#e9c6a4', roughness: .6, emissive: '#3a2010', emissiveIntensity: .2 });
+  const skin = new THREE.MeshStandardMaterial({ color: '#d9ab8e', roughness: .7 });
+  const beard = new THREE.MeshStandardMaterial({ color: '#8a6a58', roughness: 1 });
+  const dark = new THREE.MeshStandardMaterial({ color: '#1a0706', roughness: 1 });
+  const band = new THREE.MeshStandardMaterial({ color: '#f1e8dc', roughness: .8 });
+  const S = (r, w = 24, h = 16) => new THREE.SphereGeometry(r, w, h);
+  const add = (geo, mat, p, s, r) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); if (s) m.scale.set(...s); if (r) m.rotation.set(...r); titan.add(m); return m; };
+  const limb = (mat, a, b, r) => { // cápsula entre dois pontos
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), len = A.distanceTo(B);
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 6, 16), mat); m.position.copy(A).add(B).multiplyScalar(.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); titan.add(m); return m;
+  };
+  // tronco
+  add(S(1, 40, 24), flesh, [0, 99, 0], [27, 17, 12]);            // caixa torácica
+  add(S(1, 32, 20), flesh, [0, 76, 0], [19, 24, 10]);            // abdômen
+  add(S(1, 32, 16), flesh, [0, 55, 0], [21, 12, 11]);            // quadril
+  add(S(1, 32, 16), flesh, [0, 112, -2], [30, 7, 10], [0, 0, 0]); // trapézio
+  add(new THREE.BoxGeometry(1.6, 44, 1), tendon, [0, 82, 10.6]);  // linha alba
+  add(new THREE.ConeGeometry(6, 10, 3), tendon, [0, 109, 10.5], [1, 1, .3], [Math.PI, 0, 0]); // esterno
   for (const s of [-1, 1]) {
-    add(new THREE.SphereGeometry(4.8, 20, 12), flesh, [s * 6, HY + 6.5, 11.3], [1.3, .55, .6], [0, 0, s * -.25]); // sobrancelha
-    add(new THREE.SphereGeometry(3.6, 20, 12), dark, [s * 5.8, HY + 2.8, 12.2], [1.1, .9, .55]); // órbita
-    add(new THREE.SphereGeometry(4, 16, 8), flesh, [s * 9.5, HY - 4, 10.5], [.7, 1.4, .6]); // maçã do rosto
+    add(S(1), flesh, [s * 10, 101, 8.5], [11, 7.5, 4.5], [0, 0, s * .12]);                 // peitoral
+    for (let k = 0; k < 4; k++) add(S(1, 16, 12), flesh, [s * 4.6, 91 - k * 6.6, 9.4 - k * .2], [3.9, 3.1, 1.9]); // abdominais
+    add(new THREE.BoxGeometry(1.2, 30, 1), tendon, [s * 12, 64, 8.2], null, [0, 0, s * .55]); // faixa inguinal
+    add(S(8.5), flesh, [s * 28, 107, 0], [1, 1.1, 1]);                                     // deltoide
+    limb(flesh, [s * 30, 104, 0], [s * 34, 76, 1], 5.6);                                    // braço
+    limb(flesh, [s * 34, 74, 1], [s * 35, 47, 4], 4.6);                                     // antebraço
+    add(new THREE.CylinderGeometry(4.4, 4.4, 2.2, 16), band, [s * 35, 47.5, 4]);           // faixa do pulso
+    limb(flesh, [s * 35, 46, 4], [s * 35, 37, 5], 3.4);                                     // mão
+    limb(flesh, [s * 10, 50, 1], [s * 11, 24, 2], 7.5);                                     // coxa
+    add(S(5), tendon, [s * 11, 22, 7], [1, 1, .5]);                                        // joelho
+    limb(flesh, [s * 11, 20, 2], [s * 11, 2, 0], 5.5);                                     // canela
+    add(new THREE.CylinderGeometry(5.8, 5.8, 3, 16), band, [s * 11, 3, 0]);                // faixa do tornozelo
   }
-  const eyeMat = new THREE.MeshBasicMaterial({ color: '#fff0b0' });
-  for (const s of [-1, 1]) add(new THREE.SphereGeometry(.8, 12, 8), eyeMat, [s * 5.8, HY + 2.6, 13.9]);
-  add(new THREE.ConeGeometry(2.2, 4, 3), dark, [0, HY - 3.5, 14.1], [1, 1, .4], [Math.PI, 0, 0]); // nariz
-  add(new THREE.SphereGeometry(12, 32, 12), dark, [0, HY - 10.4, 5.2], [1.1, .42, .82]); // boca
-  const tooth = new THREE.BoxGeometry(.95, 3.4, 1.5);
-  for (let i = -9; i <= 9; i++) { const a = i * .082; for (const [y, rr] of [[-8.7, 13.4], [-12.1, 13.1]]) add(tooth, bone, [Math.sin(a) * rr * 1.12, HY + y, Math.cos(a) * rr - 1.2], null, [0, a, 0]); }
+  // pescoço e cabeça pequena
+  limb(flesh, [0, 108, 0], [0, 118, 1], 4.8);
+  add(S(1, 32, 20), skin, [0, 124, 1], [5.8, 7.2, 6.2]);
+  add(S(1, 24, 16), beard, [0, 119.6, 3.2], [5, 3.6, 4]);
+  add(S(1, 16, 8), dark, [0, 120.5, 6.7], [2.2, .6, .6]);   // boca
+  for (const s of [-1, 1]) add(S(1, 12, 8), dark, [s * 2.1, 125.2, 5.3], [1.1, .7, .6]); // olhos
   titan.traverse(m => { if (m.isMesh) m.material.fog = true; });
+  const HY = 120;
   // olhos brilhantes + vapor
-  titan.add(glowPoints([[-5.8, HY + 2.6, 14.5, 1, .75, .4, 4, 0], [5.8, HY + 2.6, 14.5, 1, .75, .4, 4, 1]], { uGain: U.uEye }));
+  titan.add(glowPoints([[-2.1, 125.2, 6.4, 1, .75, .4, 2.2, 0], [2.1, 125.2, 6.4, 1, .75, .4, 2.2, 1]], { uGain: U.uEye }));
   const n = Math.round(160 * Q), pos = new Float32Array(n * 3), rnd = new Float32Array(n);
-  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = rand(8, 26); pos.set([Math.cos(a) * r, HY - 26 + Math.random() * 10, Math.sin(a) * r * .6], i * 3); rnd[i] = Math.random(); }
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = rand(10, 34); pos.set([Math.cos(a) * r, HY - 30 + Math.random() * 14, Math.sin(a) * r * .6], i * 3); rnd[i] = Math.random(); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aR', new THREE.BufferAttribute(rnd, 1));
   const steam = new THREE.Points(g, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: { uTime: U.uTime, uPR: U.uPR, uMap: { value: dotTex }, uSteam: U.uSteam, uRed: U.uRed },
@@ -246,7 +268,6 @@ const titan = new THREE.Group(); titan.position.set(0, 4, -165); titan.scale.set
     fragmentShader: `uniform sampler2D uMap; uniform float uRed; varying float vA; void main(){ vec3 c=mix(vec3(.82,.84,.88),vec3(1.,.55,.35),uRed*.6); gl_FragColor=vec4(c,texture2D(uMap,gl_PointCoord).a*vA); }`,
   }));
   steam.frustumCulled = false; titan.add(steam);
-  titan.userData.eyeMat = eyeMat;
 }
 
 // ---------- névoa volumétrica e raios de luz ----------
@@ -335,7 +356,7 @@ function build() {
     .fromTo(cam, { x: -10, y: 26, z: 95, tx: 0, ty: 22, tz: -120 }, { x: 6, y: 17, z: 45, tx: 0, ty: 30, tz: -130, duration: 16, ease: 'sine.inOut' }, S)
     .to(cam, { x: -2, y: 6, z: -5, tx: 0, ty: 46, tz: -150, duration: 16, ease: 'sine.inOut' }, S + 16)
     .to(cam, { x: 0, y: 12, z: -15, tx: 0, ty: 74, tz: -165, duration: 14, ease: 'sine.inOut' }, S + 32)
-    .to(titan.position, { y: 12, duration: 10, ease: 'sine.inOut' }, S + 28)
+    .to(titan.position, { y: -22, duration: 10, ease: 'sine.inOut' }, S + 28)
     .call(() => sound.boom(.8), null, S + 31)
     .to(U.uEye, { value: 1, duration: 3, ease: 'power2.out' }, S + 31)
     .to(U.uSteam, { value: 1.2, duration: 6 }, S + 31)
@@ -357,8 +378,8 @@ function build() {
   tl.call(() => sound.musicTo(.12, 2), null, P)
     .to('#bars i', { height: '11vh', duration: 2.5, ease: 'power2.inOut' }, P)
     .call(() => sound.crescendo(HIT - C), null, C)
-    .to(cam, { x: 0, y: 24, z: 25, tx: 0, ty: 84, tz: -165, fov: 44, duration: HIT - C, ease: 'power2.in' }, C)
-    .to(titan.position, { y: 22, duration: HIT - C, ease: 'power2.inOut' }, C)
+    .to(cam, { x: 0, y: 24, z: 25, tx: 0, ty: 88, tz: -165, fov: 44, duration: HIT - C, ease: 'power2.in' }, C)
+    .to(titan.position, { y: 6, duration: HIT - C, ease: 'power2.inOut' }, C)
     .to(U.uEye, { value: 2.2, duration: HIT - C, ease: 'power3.in' }, C)
     .to(U.uSteam, { value: 2.5, duration: HIT - C }, C)
     .to(U.uRed, { value: 1, duration: HIT - C, ease: 'power2.in' }, C)
@@ -372,6 +393,7 @@ function build() {
     .fromTo('#sasageyo h2', { scale: 2.4, opacity: 0, letterSpacing: '.5em' }, { scale: 1, opacity: 1, letterSpacing: '.04em', duration: .55, ease: 'expo.out' }, HIT)
     .to(cam, { x: 0, y: 30, z: 75, ty: 70, tz: -165, fov: 50, duration: 22, ease: 'sine.out' }, HIT)
     .to('#sasageyo .xmas', { opacity: 1, duration: 3 }, HIT + 16)
+    .to('#sasageyo .oferta', { opacity: 1, duration: 3 }, HIT + 18.5)
     .call(() => { $('#replay').hidden = false; gsap.to('#replay', { opacity: .8, duration: 2 }); }, null, HIT + 23);
   return tl;
 }
