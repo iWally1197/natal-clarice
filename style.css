@@ -55,3 +55,7 @@ body{font-family:"Cormorant Garamond",Georgia,serif}
 #tm{font:600 11px Cinzel,serif;color:#cdb98e;letter-spacing:.1em;white-space:nowrap}
 #replay{bottom:64px}
 #replay{bottom:auto;top:3vh}
+#sasageyo h2{position:relative;--sx:130%}
+#sasageyo h2::after{content:attr(data-t);position:absolute;inset:0;padding-left:inherit;background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.95) 50%,transparent 58%);background-size:260% 100%;background-position:var(--sx) 0;-webkit-background-clip:text;background-clip:text;color:transparent;filter:none;pointer-events:none}
+#shock{position:fixed;left:50%;top:42%;width:60vmin;height:60vmin;margin:-30vmin 0 0 -30vmin;border-radius:50%;z-index:5;pointer-events:none;opacity:0;box-shadow:0 0 0 2px rgba(255,214,160,.9),0 0 60px 10px rgba(255,120,40,.45),inset 0 0 50px rgba(255,170,90,.35)}
+#caption p{text-shadow:0 2px 18px rgba(0,0,0,.9),0 0 3px rgba(0,0,0,.95)}
