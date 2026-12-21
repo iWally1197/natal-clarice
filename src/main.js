@@ -477,7 +477,7 @@ function resize(first) {
 addEventListener('resize', () => resize()); resize(true);
 
 // ---------- pós-processamento: MSAA, bloom discreto, profundidade de campo, color grading, vinheta e grão ----------
-const HQ = !MOBILE;
+const HQ = !MOBILE; let bloomHalf = false;
 const sceneRT = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: HQ ? 4 : 0, depthTexture: new THREE.DepthTexture(2, 2) });
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .3, .5, 1.7);
 const postMat = new THREE.ShaderMaterial({
@@ -511,9 +511,19 @@ const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 
 postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat));
 function postResize() {
   const w = Math.round(innerWidth * pr), h = Math.round(innerHeight * pr);
-  sceneRT.setSize(w, h); postMat.uniforms.uRes.value.set(w, h); bloom.setSize(HQ ? w : w / 2, HQ ? h : h / 2);
+  sceneRT.setSize(w, h); postMat.uniforms.uRes.value.set(w, h); bloom.setSize(HQ && !bloomHalf ? w : w / 2, HQ && !bloomHalf ? h : h / 2);
 }
 const focusV = new THREE.Vector3();
+let level = 0, acc = 0, accN = 0;
+const setPR = v => { pr = v; renderer.setPixelRatio(pr); U.uPR.value = pr; resize(); };
+const LADDER = [
+  () => { if (pr > 1.25) setPR(1.25); },                                          // 1) resolução
+  () => { delete postMat.defines.DOF; postMat.needsUpdate = true; },               // 2) sem profundidade de campo
+  () => { sceneRT.samples = 0; sceneRT.dispose(); },                               // 3) sem MSAA
+  () => { bloomHalf = true; postResize(); moon.shadow.radius = 2; },               // 4) bloom em meia resolução
+  () => setPR(Math.max(.75, pr - .25)),                                            // 5) resolução abaixo do nativo
+];
+window.__q = { LADDER, get level() { return level; } };
 function renderFrame(dt) {
   postMat.uniforms.uFocus.value = Math.max(40, focusV.set(cam.tx, cam.ty, cam.tz).distanceTo(camera.position) * .85);
   renderer.setRenderTarget(sceneRT); renderer.render(scene, camera);
@@ -541,7 +551,8 @@ function frame(now) {
   if (sasOn) { const lv = sound.level(); sasEl.style.transform = `scale(${1 + lv * .09})`; cam.shake = Math.max(cam.shake * .94, lv * 1.4); }
   renderFrame(dt);
   // qualidade adaptativa
-  if (++frames > 30) { if (dt > .034) slow++; else slow = Math.max(0, slow - 1); if (slow > 40) { slow = 0; if (pr > 1) { pr = Math.max(1, pr - .25); renderer.setPixelRatio(pr); U.uPR.value = pr; resize(); } else if (postMat.defines.DOF) { delete postMat.defines.DOF; postMat.needsUpdate = true; } } }
+  // qualidade adaptativa: mede a média a cada ~2s e desce um degrau se ficar abaixo de ~45 fps
+  if (++frames > 60) { acc += dt; accN++; if (accN >= 90) { const avg = acc / accN; acc = accN = 0; if (avg > 1 / 45 && level < LADDER.length) LADDER[level++](); } }
 }
 postResize();
 renderer.shadowMap.needsUpdate = true;
